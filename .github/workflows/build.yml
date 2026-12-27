@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           if [ -f CinematicPOV.zip ]; then
-            unzip -q -o CinematicPOV.zip -d _unpacked
+            7z x CinematicPOV.zip -o_unpacked -y
             cp -r _unpacked/CinematicPOV/src _unpacked/CinematicPOV/CMakeLists.txt _unpacked/CinematicPOV/vcpkg.json _unpacked/CinematicPOV/vcpkg-configuration.json .
           fi
 
