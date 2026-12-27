@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_cache,readwrite"
+
+    steps:
+      - name: Get sources
+        uses: actions/checkout@v5
+
+      - name: Unpack archive
+        shell: bash
+        run: |
+          if [ -f CinematicPOV.zip ]; then
+            unzip -q -o CinematicPOV.zip -d _unpacked
+            cp -r _unpacked/CinematicPOV/src _unpacked/CinematicPOV/CMakeLists.txt _unpacked/CinematicPOV/vcpkg.json _unpacked/CinematicPOV/vcpkg-configuration.json .
+          fi
+
+      - name: Get libraries (fixed versions)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch v22.5.0 --recurse-submodules --shallow-submodules \
+            https://github.com/alandtse/CommonLibSSE-NG.git extern/commonlib
+          git init -q extern/smf
+          git -C extern/smf fetch -q --depth 1 https://github.com/QTR-Modding/SKSE-Menu-Framework-3.git a63fb6c8e40cd12e9f835c731db8703f84a5c564
+          git -C extern/smf checkout -q FETCH_HEAD
+
+      - name: Cache packages
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_cache
+          key: vcpkg-${{ hashFiles('vcpkg.json') }}
+
+      - name: Create cache folder
+        shell: bash
+        run: mkdir -p vcpkg_cache
+
+      - name: Setup compiler
+        uses: TheMrMilchmann/setup-msvc-dev@v4.0.0
+        with:
+          arch: x64
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: "00c5775211f45cd08b37fce0484b4cb940e422ab"
+          runVcpkgInstall: false
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G Ninja
+          "-DCMAKE_BUILD_TYPE=Release"
+          "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md"
+          "-DVCPKG_HOST_TRIPLET=x64-windows-static-md"
+          "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL"
+          "-DCMAKE_CXX_FLAGS=/DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE /permissive- /Zc:preprocessor /EHsc /bigobj /utf-8"
+          "-DENABLE_SKYRIM_SE=ON"
+          "-DENABLE_SKYRIM_AE=OFF"
+          "-DENABLE_SKYRIM_VR=OFF"
+          "-DCOMMONLIB_PREBUILT=OFF"
+          "-DCOMMONLIB_ENABLE_IPO=OFF"
+
+      - name: Build
+        run: cmake --build build --target CinematicPOV
+
+      - name: Package mod
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/SKSE/Plugins | Out-Null
+          Copy-Item build/CinematicPOV.dll out/SKSE/Plugins/
+
+      - name: Upload mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinematicPOV
+          path: out
+          if-no-files-found: error
