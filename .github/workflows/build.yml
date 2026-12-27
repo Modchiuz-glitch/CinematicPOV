@@ -23,6 +23,12 @@ jobs:
             cp -r _unpacked/CinematicPOV/src _unpacked/CinematicPOV/CMakeLists.txt _unpacked/CinematicPOV/vcpkg.json _unpacked/CinematicPOV/vcpkg-configuration.json .
           fi
 
+      - name: Fix headers
+        shell: bash
+        run: |
+          echo 'target_precompile_headers(${PROJECT_NAME} PRIVATE <SKSE/SKSE.h> <RE/Skyrim.h>)' >> CMakeLists.txt
+          echo 'set_source_files_properties(src/UI.cpp src/Settings.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)' >> CMakeLists.txt
+
       - name: Get libraries (fixed versions)
         shell: bash
         run: |
